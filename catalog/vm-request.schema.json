@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://skyhigh.example/schemas/vm-request.json",
+  "title": "SKYHIGH VM request (catalog form)",
+  "type": "object",
+  "required": ["request_id", "requester_upn", "app_name", "size", "os",
+               "high_availability", "performance_tier", "environment",
+               "security_zone", "cost_centre", "data_disk_gb"],
+  "additionalProperties": false,
+  "properties": {
+    "request_id":        { "type": "string", "pattern": "^REQ-[0-9]{6,}$" },
+    "requester_upn":     { "type": "string", "format": "email" },
+    "app_name":          { "type": "string", "pattern": "^[a-z][a-z0-9-]{2,20}$" },
+    "size":              { "enum": ["small", "medium", "large"] },
+    "os":                { "enum": ["rhel9", "windows2022"] },
+    "high_availability": { "enum": ["yes", "no"] },
+    "performance_tier":  { "enum": ["standard", "gold"] },
+    "environment":       { "enum": ["dev", "test", "prod"] },
+    "security_zone":     { "enum": ["general", "pci"] },
+    "backup":            { "enum": ["yes", "no"], "default": "yes" },
+    "cost_centre":       { "type": "string", "pattern": "^CC[0-9]{4}$" },
+    "data_disk_gb":      { "type": "integer", "minimum": 0, "maximum": 2048 },
+    "submitted_at":      { "type": "string", "format": "date-time" },
+    "approver_upn":      { "type": "string", "format": "email" }
+  }
+}

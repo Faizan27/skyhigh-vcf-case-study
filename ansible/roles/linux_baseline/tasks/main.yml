@@ -1,0 +1,61 @@
+---
+# RHEL 9: identity, patching, logging and hardening to SKYHIGH standard.
+
+- name: Wait for the guest to answer over SSH
+  ansible.builtin.wait_for_connection:
+    timeout: 600
+
+- name: Register with Satellite for patching (activation key per environment)
+  community.general.redhat_subscription:
+    state: present
+    server_hostname: satellite.skyhigh.local
+    org_id: SKYHIGH
+    activationkey: "rhel9-{{ env }}"
+
+- name: Install identity, audit and agent packages
+  ansible.builtin.dnf:
+    name: [realmd, sssd, adcli, oddjob-mkhomedir, samba-common-tools, auditd, rsyslog]
+    state: present
+
+- name: Join Active Directory (idempotent - skipped once joined)
+  ansible.builtin.shell: |
+    set -o pipefail
+    echo '{{ ad_join_password }}' | realm join --user='{{ ad_join_user }}' \
+      --computer-ou='{{ ad_ou_linux }}' '{{ ad_domain }}'
+  args:
+    creates: /etc/sssd/sssd.conf
+  no_log: true
+
+- name: Allow only the app's AD admin group to log in
+  ansible.builtin.command: realm permit -g "SG-{{ app_name }}-Admins"
+  changed_when: true
+
+- name: Apply CIS hardening for the zone's profile
+  ansible.builtin.include_role:
+    name: rhel9_cis   # ansible-lockdown RHEL9-CIS, pinned in requirements.yml
+  vars:
+    rhel9cis_level_1: true
+    rhel9cis_level_2: "{{ hardening_profile == 'cis_level2_pci' }}"
+
+- name: SSH - no root login, no passwords
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config.d/50-skyhigh.conf
+    create: true
+    mode: "0600"
+    line: "{{ item }}"
+  loop:
+    - PermitRootLogin no
+    - PasswordAuthentication no
+  notify: Restart sshd
+
+- name: Forward security logs to the SIEM
+  ansible.builtin.copy:
+    dest: /etc/rsyslog.d/90-siem.conf
+    mode: "0644"
+    content: |
+      auth,authpriv.* @@siem-collector.skyhigh.local:6514
+  notify: Restart rsyslog
+
+- name: Health check - AD lookup works
+  ansible.builtin.command: id "{{ ad_join_user }}@{{ ad_domain }}"
+  changed_when: false

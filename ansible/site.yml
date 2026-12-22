@@ -1,0 +1,18 @@
+---
+# Guest configuration after the VM is deployed and in quarantine.
+# Run by the pipeline: ansible-playbook site.yml -i <ips>, -e @ansible-vars.json
+- name: Configure SKYHIGH guest
+  hosts: all
+  gather_facts: true
+  vars:
+    ad_domain: skyhigh.local
+    ad_ou_linux: "OU=Linux,OU=Servers,DC=skyhigh,DC=local"
+    ad_ou_windows: "OU=Windows,OU=Servers,DC=skyhigh,DC=local"
+    # Join credentials are looked up from Vault at run time, never stored here.
+    ad_join_user: "{{ lookup('community.hashi_vault.hashi_vault', 'secret=kv/data/iaas/ad-join:username') }}"
+    ad_join_password: "{{ lookup('community.hashi_vault.hashi_vault', 'secret=kv/data/iaas/ad-join:password') }}"
+  roles:
+    - role: linux_baseline
+      when: guest_family == "linux"
+    - role: windows_baseline
+      when: guest_family == "windows"

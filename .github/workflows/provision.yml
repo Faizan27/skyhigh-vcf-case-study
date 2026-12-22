@@ -1,0 +1,173 @@
+# The one IaaS pipeline every SKYHIGH team uses, on GitHub Actions.
+#
+# Three ways in, same jobs every time:
+#   repository_dispatch  VCF Automation calls the GitHub API when a catalog request is approved
+#   push to main         a merged pull request that adds requests/REQ-xxxxxx.json
+#   workflow_dispatch    a platform engineer re-runs one request by ID
+# Pull requests run lint only (see pr.yml): nothing is built from an unmerged change.
+
+name: provision-vm
+
+on:
+  repository_dispatch:
+    types: [vm-request]
+  push:
+    branches: [main]
+    paths: ["requests/*.json"]
+  workflow_dispatch:
+    inputs:
+      request_id:
+        description: "Request to run, for example REQ-004211"
+        required: true
+        type: string
+
+# The job's OIDC token is what Vault trusts. Nothing else is granted.
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  PYTHONPATH: pipeline
+  TF_IN_AUTOMATION: "true"
+
+jobs:
+  gate:
+    runs-on: [self-hosted, vcf-mgmt]          # runners on the management network only
+    container: registry.skyhigh.local/platform/iaas-runner:2026.12   # terraform, ansible, python
+    outputs:
+      request_id: ${{ steps.req.outputs.request_id }}
+      environment: ${{ steps.req.outputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0                      # full history, so the push diff always resolves
+
+      # Work out which request to run. Untrusted values arrive through env vars,
+      # never pasted into the script, and must match the request ID pattern.
+      - id: req
+        env:
+          INPUT_ID: ${{ inputs.request_id }}
+          DISPATCH_ID: ${{ github.event.client_payload.request_id }}
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          case "$EVENT" in
+            workflow_dispatch)   ID="$INPUT_ID";    SOURCE=api ;;
+            repository_dispatch) ID="$DISPATCH_ID"; SOURCE=catalog ;;
+            # One request file per merge (a CODEOWNERS / PR check rule); the first is used.
+            push) ID="$(git diff --name-only "$BEFORE" HEAD -- 'requests/*.json' | head -n1 | xargs -r basename | sed 's/\.json$//')"
+                  SOURCE=git ;;
+          esac
+          [[ "$ID" =~ ^REQ-[0-9]{6,}$ ]] || { echo "invalid request id: '$ID'"; exit 2; }
+          ENVIRONMENT="$(python -c "import json,sys; print(json.load(open(sys.argv[1]))['environment'])" "requests/$ID.json")"
+          echo "request_id=$ID"           >> "$GITHUB_OUTPUT"
+          echo "environment=$ENVIRONMENT" >> "$GITHUB_OUTPUT"
+          echo "REQUEST_SOURCE=$SOURCE"   >> "$GITHUB_ENV"
+
+      - name: Read secrets from Vault (OIDC, no stored credentials)
+        uses: hashicorp/vault-action@v3
+        with:
+          url: https://vault.skyhigh.local
+          method: jwt
+          role: iaas-pipeline-gate
+          secrets: |
+            kv/data/iaas/ad-reader password | AD_BIND_PASSWORD ;
+            kv/data/iaas/siem      hec-token | SIEM_TOKEN
+
+      - name: Validation gate (exit 3 = denied by the AD check)
+        env:
+          AD_URL: ldaps://dc.skyhigh.local
+          AD_BIND_DN: CN=svc-iaas-reader,OU=Service,DC=skyhigh,DC=local
+          AD_BASE_DN: DC=skyhigh,DC=local
+          SIEM_URL: https://siem.skyhigh.local:8088/services/collector/event
+        run: python -m skyhigh.cli gate "requests/${{ steps.req.outputs.request_id }}.json"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate-${{ github.run_id }}
+          path: |
+            terraform/live/request/request.auto.tfvars.json
+            terraform/live/request/ansible-vars.json
+            audit-spool/
+            audit-log/
+          if-no-files-found: ignore
+          retention-days: 1
+
+  provision:
+    needs: gate
+    runs-on: [self-hosted, vcf-mgmt]
+    container: registry.skyhigh.local/platform/iaas-runner:2026.12
+    timeout-minutes: 90                       # matches the reaper's grace period
+    # A GitHub environment per SKYHIGH environment: prod can require a reviewer
+    # and only the prod environment's Vault role can read prod credentials.
+    environment: ${{ needs.gate.outputs.environment }}
+    # Never two runs for one request at once (with the Terraform state lock).
+    concurrency:
+      group: request-${{ needs.gate.outputs.request_id }}
+      cancel-in-progress: false
+    env:
+      REQUEST_SOURCE: ${{ github.event_name == 'repository_dispatch' && 'catalog' || github.event_name == 'push' && 'git' || 'api' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: gate-${{ github.run_id }}
+
+      - name: Read secrets from Vault
+        uses: hashicorp/vault-action@v3
+        with:
+          url: https://vault.skyhigh.local
+          method: jwt
+          role: iaas-pipeline-${{ needs.gate.outputs.environment }}
+          secrets: |
+            kv/data/iaas/vcenter password  | VSPHERE_PASSWORD ;
+            kv/data/iaas/vcenter username  | VSPHERE_USER ;
+            kv/data/iaas/nsx     password  | NSXT_PASSWORD ;
+            kv/data/iaas/nsx     username  | NSXT_USERNAME ;
+            kv/data/iaas/siem    hec-token | SIEM_TOKEN
+
+      - name: Provision (plan, apply, configure, verify; undo on failure)
+        env:
+          SIEM_URL: https://siem.skyhigh.local:8088/services/collector/event
+        run: python -m skyhigh.cli provision "requests/${{ needs.gate.outputs.request_id }}.json"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: provision-${{ github.run_id }}
+          path: |
+            audit-spool/
+            audit-log/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  report:
+    needs: [gate, provision]
+    if: always()                              # after success, failure, rollback or a denied gate
+    runs-on: [self-hosted, vcf-mgmt]
+    container: registry.skyhigh.local/platform/iaas-runner:2026.12
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "*-${{ github.run_id }}"
+          merge-multiple: true                # gate and provision events in one folder
+
+      - name: Read the SIEM token from Vault
+        uses: hashicorp/vault-action@v3
+        with:
+          url: https://vault.skyhigh.local
+          method: jwt
+          role: iaas-pipeline-report
+          secrets: |
+            kv/data/iaas/siem hec-token | SIEM_TOKEN
+
+      - name: Re-send undelivered audit events and record Time to Provision
+        env:
+          SIEM_URL: https://siem.skyhigh.local:8088/services/collector/event
+          PUSHGATEWAY_URL: https://pushgateway.skyhigh.local
+        run: python -m skyhigh.cli_report "${{ needs.gate.outputs.request_id || 'unknown' }}"

@@ -1,0 +1,69 @@
+{
+  "schema_version": "1.2",
+  "event_id": "7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+  "timestamp": "2026-12-01T11:03:40.120Z",
+  "event_type": "provision.succeeded",
+  "outcome": "success",
+  "severity": "info",
+  "correlation": {
+    "request_id": "REQ-004211",
+    "run_id": "12893571046-1",
+    "pipeline_id": "12893571046",
+    "job_url": "https://github.com/skyhigh-platform/iaas-selfservice/actions/runs/12893571046"
+  },
+  "actor": {
+    "requester_upn": "a.khan@skyhigh.local",
+    "approver_upn": "r.osei@skyhigh.local",
+    "service_account": "svc-iaas-pipeline",
+    "source": "catalog"
+  },
+  "change": {
+    "git_commit_sha": "9f2c1e7",
+    "module_version": "vm-module 3.4.0",
+    "inputs_sha256": "1b4ff2aaa0ebe260cf1d4d842dbdf947b452d115c25a7b93f3e7a68f63f8fc0d",
+    "plan_sha256": "3b7f9a0c"
+  },
+  "target": {
+    "environment": "prod",
+    "security_zone": "pci",
+    "cost_centre": "CC1042",
+    "vm_names": [
+      "payments-prod-01",
+      "payments-prod-02"
+    ],
+    "vm_moids": [
+      "vm-20411",
+      "vm-20412"
+    ],
+    "vm_instance_uuids": [
+      "502e1c7a-6b1d-4f0e-9c3a-1f2d3e4a5b6c",
+      "502e9a3b-2c4d-4e5f-8a7b-6c5d4e3f2a1b"
+    ],
+    "ip_addresses": [
+      "10.40.12.21",
+      "10.40.12.22"
+    ],
+    "nsx_segment_path": "/infra/segments/seg-pci-cde",
+    "nsx_tags": {
+      "zone": "pci",
+      "env": "prod",
+      "app": "payments",
+      "request": "REQ-004211",
+      "state": "provisioning"
+    }
+  },
+  "host": {
+    "runner": "gh-runner-mgmt-02"
+  },
+  "timing": {
+    "submitted_at": "2026-12-01T10:00:00.000Z",
+    "started_at": "2026-12-01T10:41:12.000Z",
+    "finished_at": "2026-12-01T11:03:40.000Z",
+    "step_durations_ms": {
+      "plan": 41000,
+      "apply_vm_and_nsx": 402000,
+      "configure_guest": 731000,
+      "verify_and_activate": 56000
+    }
+  }
+}

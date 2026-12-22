@@ -1,0 +1,37 @@
+---
+# Undo for the configure step: leave the domain and deregister the patch
+# agent, so a rolled-back VM leaves no stale AD computer object behind.
+- name: Decommission SKYHIGH guest
+  hosts: all
+  gather_facts: false
+  ignore_unreachable: true
+  vars:
+    ad_join_user: "{{ lookup('community.hashi_vault.hashi_vault', 'secret=kv/data/iaas/ad-join:username') }}"
+    ad_join_password: "{{ lookup('community.hashi_vault.hashi_vault', 'secret=kv/data/iaas/ad-join:password') }}"
+  tasks:
+    - name: Leave AD and delete the computer account (Linux)
+      # --remove deletes the computer object in AD; plain "realm leave" only
+      # removes the local config and leaves a stale account behind.
+      ansible.builtin.shell: |
+        set -o pipefail
+        echo '{{ ad_join_password }}' | realm leave --remove --user='{{ ad_join_user }}'
+      when: guest_family == "linux"
+      changed_when: true
+      failed_when: false
+      no_log: true
+
+    - name: Unregister from Satellite (Linux)
+      community.general.redhat_subscription:
+        state: absent
+      when: guest_family == "linux"
+      failed_when: false
+
+    - name: Leave AD (Windows)
+      microsoft.ad.membership:
+        workgroup_name: WORKGROUP
+        domain_admin_user: "{{ ad_join_user }}@skyhigh.local"
+        domain_admin_password: "{{ ad_join_password }}"
+        state: workgroup
+      when: guest_family == "windows"
+      no_log: true
+      failed_when: false

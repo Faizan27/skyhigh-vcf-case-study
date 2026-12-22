@@ -1,0 +1,15 @@
+{
+  "request_id": "REQ-004211",
+  "requester_upn": "a.khan@skyhigh.local",
+  "app_name": "payments",
+  "size": "medium",
+  "os": "rhel9",
+  "high_availability": "yes",
+  "performance_tier": "gold",
+  "environment": "prod",
+  "security_zone": "pci",
+  "backup": "yes",
+  "cost_centre": "CC1042",
+  "data_disk_gb": 200,
+  "submitted_at": "2026-12-01T10:00:00.000Z"
+}

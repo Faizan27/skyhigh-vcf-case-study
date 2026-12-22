@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://skyhigh.example/schemas/audit-event.json",
+  "title": "SKYHIGH IaaS pipeline audit event (sent to the SIEM)",
+  "type": "object",
+  "required": ["schema_version", "event_id", "timestamp", "event_type", "outcome",
+               "severity", "correlation", "actor", "change", "target", "host"],
+  "properties": {
+    "schema_version": { "type": "string" },
+    "event_id":       { "type": "string", "format": "uuid" },
+    "timestamp":      { "type": "string", "format": "date-time" },
+    "event_type": {
+      "enum": ["provision.started", "gate.allowed", "gate.denied", "step.completed",
+               "step.failed", "provision.succeeded", "provision.failed",
+               "provision.rolled_back"]
+    },
+    "outcome":  { "enum": ["success", "failure", "denied", "rolled_back", "unknown"] },
+    "severity": { "enum": ["info", "low", "medium", "high"] },
+    "correlation": {
+      "type": "object",
+      "required": ["request_id", "run_id"],
+      "properties": {
+        "request_id":  { "type": "string" },
+        "run_id":      { "type": "string" },
+        "pipeline_id": { "type": ["string", "null"] },
+        "job_url":     { "type": ["string", "null"] }
+      }
+    },
+    "actor": {
+      "type": "object",
+      "required": ["requester_upn", "service_account", "source"],
+      "properties": {
+        "requester_upn":   { "type": "string" },
+        "approver_upn":    { "type": ["string", "null"] },
+        "service_account": { "type": "string" },
+        "source":          { "enum": ["catalog", "git", "api"] }
+      }
+    },
+    "change": {
+      "type": "object",
+      "properties": {
+        "git_commit_sha": { "type": ["string", "null"] },
+        "module_version": { "type": ["string", "null"] },
+        "inputs_sha256":  { "type": ["string", "null"] },
+        "plan_sha256":    { "type": ["string", "null"] }
+      }
+    },
+    "target": {
+      "type": "object",
+      "required": ["environment", "security_zone"],
+      "properties": {
+        "environment":       { "enum": ["dev", "test", "prod"] },
+        "security_zone":     { "enum": ["general", "pci"] },
+        "cost_centre":       { "type": ["string", "null"] },
+        "vm_names":          { "type": "array", "items": { "type": "string" } },
+        "vm_moids":          { "type": "array", "items": { "type": "string" } },
+        "vm_instance_uuids": { "type": "array", "items": { "type": "string" } },
+        "ip_addresses":      { "type": "array", "items": { "type": "string" } },
+        "nsx_segment_path":  { "type": ["string", "null"] },
+        "nsx_tags":          { "type": "object" }
+      }
+    },
+    "gate": {
+      "type": "object",
+      "required": ["allowed", "reason", "required_group", "checks"],
+      "properties": {
+        "allowed":        { "type": "boolean" },
+        "reason":         { "type": "string" },
+        "required_group": { "type": "string" },
+        "checks":         { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name":        { "type": "string" },
+        "attempts":    { "type": "integer", "minimum": 1 },
+        "duration_ms": { "type": "integer", "minimum": 0 },
+        "error":       { "type": ["string", "null"] }
+      }
+    },
+    "compensation": {
+      "type": "object",
+      "properties": {
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["step", "status"],
+            "properties": {
+              "step":   { "type": "string" },
+              "status": { "enum": ["undone", "undo_failed"] },
+              "error":  { "type": "string" }
+            }
+          }
+        },
+        "residual_resources": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "timing": {
+      "type": "object",
+      "properties": {
+        "submitted_at":      { "type": ["string", "null"], "format": "date-time" },
+        "started_at":        { "type": "string", "format": "date-time" },
+        "finished_at":       { "type": "string", "format": "date-time" },
+        "step_durations_ms": { "type": "object", "additionalProperties": { "type": "integer" } }
+      }
+    },
+    "host": {
+      "type": "object",
+      "properties": { "runner": { "type": "string" } }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+---
+collections:
+  - name: ansible.windows
+  - name: microsoft.ad
+  - name: community.general
+  - name: community.hashi_vault
+roles:
+  # CIS benchmark roles from ansible-lockdown; pin to a tested release in production.
+  - name: rhel9_cis
+    src: https://github.com/ansible-lockdown/RHEL9-CIS
+    scm: git
+  - name: windows2022_cis
+    src: https://github.com/ansible-lockdown/Windows-2022-CIS
+    scm: git

@@ -1,0 +1,50 @@
+# Checks on every pull request. Nothing here can reach vCenter, NSX or Vault:
+# it runs on GitHub-hosted runners with no secrets.
+
+name: pr-checks
+
+on:
+  pull_request:
+    paths: ["catalog/**", "pipeline/**", "terraform/**", "ansible/**", "requests/**", "schemas/**", "tests/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: Terraform format and validate
+        run: |
+          terraform fmt -check -recursive terraform/
+          terraform -chdir=terraform/live/request init -backend=false
+          terraform -chdir=terraform/live/request validate
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install tools
+        run: pip install pytest jsonschema pyyaml ansible-lint
+
+      - name: Ansible lint
+        run: ansible-lint ansible/
+
+      - name: Unit tests
+        run: python -m pytest -q tests/
+
+      # A new request file must pass the catalog schema and platform rules
+      # before review, so reviewers only look at valid requests.
+      - name: Validate request files
+        env:
+          PYTHONPATH: pipeline
+        run: |
+          for f in requests/*.json; do
+            python -c "import json,sys; from skyhigh.translate import translate; translate(json.load(open(sys.argv[1])))" "$f"
+          done

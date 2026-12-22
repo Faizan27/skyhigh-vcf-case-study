@@ -1,0 +1,62 @@
+---
+# Windows Server 2022: domain join, WSUS patching, hardening, logging.
+# Connection: WinRM over HTTPS (5986), allowed only from the runners while
+# the VM is in quarantine.
+
+- name: Wait for WinRM
+  ansible.builtin.wait_for_connection:
+    timeout: 900
+
+- name: Join Active Directory in the servers OU
+  microsoft.ad.membership:
+    dns_domain_name: "{{ ad_domain }}"
+    domain_ou_path: "{{ ad_ou_windows }}"
+    domain_admin_user: "{{ ad_join_user }}@{{ ad_domain }}"
+    domain_admin_password: "{{ ad_join_password }}"
+    state: domain
+    reboot: true
+  no_log: true
+
+- name: Point Windows Update at WSUS (patch group by environment)
+  ansible.windows.win_regedit:
+    path: HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate
+    name: "{{ item.name }}"
+    data: "{{ item.data }}"
+    type: string
+  loop:
+    - { name: WUServer, data: "https://wsus.skyhigh.local:8531" }
+    - { name: WUStatusServer, data: "https://wsus.skyhigh.local:8531" }
+    - { name: TargetGroup, data: "servers-{{ env }}" }
+
+- name: Turn on client-side targeting for WSUS
+  ansible.windows.win_regedit:
+    path: HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate
+    name: TargetGroupEnabled
+    data: 1
+    type: dword
+
+- name: Apply CIS hardening for the zone's profile
+  ansible.builtin.include_role:
+    name: windows2022_cis   # ansible-lockdown Windows-2022-CIS, pinned
+  # Variable names follow the role's defaults/main.yml; check them per release.
+  vars:
+    win22cis_level_1: true
+    win22cis_level_2: "{{ hardening_profile == 'cis_level2_pci' }}"
+
+- name: Turn off SMBv1
+  ansible.windows.win_optional_feature:
+    name: SMB1Protocol
+    state: absent
+
+- name: Forward security events to the SKYHIGH collector (Windows Event Forwarding)
+  ansible.windows.win_regedit:
+    path: HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager
+    name: "1"
+    data: "Server=https://wec.skyhigh.local:5986/wsman/SubscriptionManager/WEC,Refresh=60"
+    type: string
+
+- name: Health check - machine is on the domain
+  ansible.windows.win_shell: (Get-CimInstance Win32_ComputerSystem).PartOfDomain
+  register: domain_check
+  changed_when: false
+  failed_when: domain_check.stdout | trim != "True"

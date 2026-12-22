@@ -1,0 +1,55 @@
+# Catalog input -> technical variable translation.
+# The catalog form shows the left-hand values; the pipeline turns them into
+# the Terraform/Ansible variables on the right. Platform team owns this file.
+
+size:                       # "T-shirt size" dropdown
+  small:  { vcpu: 2, memory_mb: 4096 }
+  medium: { vcpu: 4, memory_mb: 16384 }
+  large:  { vcpu: 8, memory_mb: 32768 }
+
+os:                         # "Operating system" dropdown
+  rhel9:
+    template_item: rhel9-cis-golden          # content library item name
+    guest_family: linux
+    customization_spec: skyhigh-linux-dhcp
+    config_role: linux_baseline
+  windows2022:
+    template_item: win2022-cis-golden
+    guest_family: windows
+    customization_spec: skyhigh-windows-sysprep
+    config_role: windows_baseline
+
+high_availability:          # "High availability: Yes/No"
+  "yes":
+    instance_count: 2
+    anti_affinity: true                      # creates a DRS anti-affinity rule
+    ha_restart_priority: high
+  "no":
+    instance_count: 1
+    anti_affinity: false
+    ha_restart_priority: medium
+
+performance_tier:           # "Storage performance" dropdown
+  standard: { storage_policy: vsan-esa-raid5-ftt1 }
+  gold:     { storage_policy: vsan-esa-raid1-ftt1 }
+
+environment:                # "Environment" dropdown
+  dev:  { cluster: wld01-cl01, folder: skyhigh/dev,  backup_policy: none }
+  test: { cluster: wld01-cl01, folder: skyhigh/test, backup_policy: daily-7d }
+  prod: { cluster: wld02-cl01, folder: skyhigh/prod, backup_policy: daily-35d }
+
+security_zone:              # "Security zone" dropdown, gated by AD group
+  general:
+    nsx_segment: seg-general-app
+    nsx_zone_tag: general
+    hardening_profile: cis_level1
+    ad_writer_group: SG-Zone-General-Writers
+  pci:
+    nsx_segment: seg-pci-cde
+    nsx_zone_tag: pci
+    hardening_profile: cis_level2_pci
+    ad_writer_group: SG-Zone-PCI-Writers
+
+backup:                     # "Backup: Yes/No" (prod forces yes)
+  "yes": { backup_tag: backup-enabled }
+  "no":  { backup_tag: backup-none }

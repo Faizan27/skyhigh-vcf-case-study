@@ -1,0 +1,72 @@
+{
+  "schema_version": "1.2",
+  "event_id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+  "timestamp": "2026-12-02T09:19:30.410Z",
+  "event_type": "provision.rolled_back",
+  "outcome": "rolled_back",
+  "severity": "high",
+  "correlation": {
+    "request_id": "REQ-004211",
+    "run_id": "12893571046-1",
+    "pipeline_id": "12893571046",
+    "job_url": "https://github.com/skyhigh-platform/iaas-selfservice/actions/runs/12893571046"
+  },
+  "actor": {
+    "requester_upn": "a.khan@skyhigh.local",
+    "approver_upn": "r.osei@skyhigh.local",
+    "service_account": "svc-iaas-pipeline",
+    "source": "catalog"
+  },
+  "change": {
+    "git_commit_sha": "9f2c1e7",
+    "module_version": "vm-module 3.4.0",
+    "inputs_sha256": "1b4ff2aaa0ebe260cf1d4d842dbdf947b452d115c25a7b93f3e7a68f63f8fc0d",
+    "plan_sha256": "3b7f9a0c"
+  },
+  "target": {
+    "environment": "prod",
+    "security_zone": "pci",
+    "cost_centre": "CC1042",
+    "vm_names": [
+      "payments-prod-01"
+    ],
+    "vm_moids": [
+      "vm-20413"
+    ],
+    "vm_instance_uuids": [],
+    "ip_addresses": [],
+    "nsx_segment_path": "/infra/segments/seg-pci-cde",
+    "nsx_tags": {
+      "zone": "pci",
+      "env": "prod",
+      "app": "payments",
+      "request": "REQ-004211",
+      "state": "provisioning"
+    }
+  },
+  "host": {
+    "runner": "gh-runner-mgmt-01"
+  },
+  "step": {
+    "name": "apply_vm_and_nsx",
+    "error": "TransientError: NSX 503 Service Unavailable"
+  },
+  "compensation": {
+    "actions": [
+      {
+        "step": "apply_vm_and_nsx",
+        "status": "undone"
+      }
+    ],
+    "residual_resources": []
+  },
+  "timing": {
+    "submitted_at": "2026-12-02T09:00:00.000Z",
+    "started_at": "2026-12-02T09:05:00.000Z",
+    "finished_at": "2026-12-02T09:19:30.000Z",
+    "step_durations_ms": {
+      "plan": 38000,
+      "apply_vm_and_nsx": 812000
+    }
+  }
+}

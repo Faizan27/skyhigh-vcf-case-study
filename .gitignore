@@ -1,0 +1,10 @@
+__pycache__/
+.pytest_cache/
+.terraform/
+*.tfstate
+*.tfstate.*
+tfplan
+terraform/live/request/request.auto.tfvars.json
+terraform/live/request/ansible-vars.json
+audit-log/
+audit-spool/
