@@ -3,7 +3,7 @@
 Sample code for the SKYHIGH case study: one governed pipeline that turns a
 catalog request into a hardened Linux or Windows VM on VMware Cloud Foundation 9.
 
-This is a design sample. The Python logic is unit tested (`pytest`, 25
+This is a design sample. The Python logic is unit tested (`pytest`, 27
 tests). The Terraform and Ansible are written against the public provider and
 module docs but have **not** been run against a real VCF 9 environment. Check
 resource arguments, stat keys and CIS role variables against your versions
@@ -38,13 +38,13 @@ vCenter calls use the vSphere Automation REST API. NSX calls use the NSX Policy 
 | 6 | vCenter | `GET /api/vcenter/network?names=seg-pci-cde` | The NSX segment as a vCenter network |
 | 7 | vCenter | `POST /api/vcenter/vm-template/library-items/{item}?action=deploy` | Deploy with placement, `vm_home_storage` and `disk_storage` storage policy, `hardware_customization` (NIC network, CPU, memory), `guest_customization` spec |
 | 8 | vCenter | DRS rule via vSphere Web Services (`ReconfigureComputeResource_Task`, anti-affinity rule spec) | HA pairs on different hosts. The Terraform provider does this for you |
-| 9 | vCenter | `POST /api/cis/tagging/tag-association?action=attach-multiple-tags-to-object` | Cost centre, owner, backup tags |
+| 9 | vCenter | `POST /api/cis/tagging/tag-association/{tag_id}?action=attach` | Cost centre, owner, backup tags |
 | 10 | vCenter | `GET /api/vcenter/vm/{vm}` and `GET /api/vcenter/vm/{vm}/guest/identity` | Instance UUID for NSX; IP once VMware Tools reports it |
 | 11 | NSX | `POST /policy/api/v1/infra/realized-state/virtual-machines/{external-id}/tags` | Tags `zone`, `env`, `app`, `request`, `state=provisioning` |
-| 12 | NSX | `GET /policy/api/v1/infra/domains/default/groups/grp-quarantine-pci/members/virtual-machines` | Confirm the VM is quarantined |
+| 12 | NSX | `GET /policy/api/v1/infra/domains/default/groups/grp-quarantine-pci/members/virtual-machines` | Optional verification (not implemented in `steps.py`): confirm the VM is quarantined |
 | 13 | Ansible | SSH (Linux) or WinRM HTTPS (Windows) | Patching registration, AD join, CIS hardening, SIEM log forwarding, health checks |
 | 14 | NSX | Same tag call with `state=active` | VM leaves quarantine, joins `grp-zone-pci` |
-| 15 | NSX | `GET .../groups/grp-zone-pci/members/virtual-machines` | Confirm zone membership before handing over |
+| 15 | NSX | `GET .../groups/grp-zone-pci/members/virtual-machines` | Optional verification (not implemented in `steps.py`): confirm zone membership |
 
 Zone segments and groups are created once by the platform team
 (`modules/nsx-zone`). When an app needs its own segment, the pipeline adds:

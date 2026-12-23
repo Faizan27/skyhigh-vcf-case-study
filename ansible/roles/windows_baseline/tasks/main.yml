@@ -39,6 +39,8 @@
   ansible.builtin.include_role:
     name: windows2022_cis   # ansible-lockdown Windows-2022-CIS, pinned
   # Variable names follow the role's defaults/main.yml; check them per release.
+  # Note: the role documents win22cis_l1_ms_gpo / win22cis_l2_ms_gpo (member server)
+  # and ..._dc_gpo (domain controller); align these names to the pinned release.
   vars:
     win22cis_level_1: true
     win22cis_level_2: "{{ hardening_profile == 'cis_level2_pci' }}"

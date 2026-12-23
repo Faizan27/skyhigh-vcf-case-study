@@ -58,7 +58,9 @@ def apply(ctx):
 
 
 def destroy(ctx):
-    tf(ctx, "destroy", "-input=false", "-auto-approve")
+    # lifecycle_state has no default in terraform/live/request, so destroy needs it too
+    # (otherwise -input=false fails). The value does not affect what gets destroyed.
+    tf(ctx, "destroy", "-input=false", "-auto-approve", "-var=lifecycle_state=provisioning")
 
 
 def _connection_args(ctx) -> list[str]:

@@ -14,7 +14,8 @@ Calls used (VCF Operations REST API):
 Header on every call after login:  Authorization: OpsToken <token>
 
 The output is Prometheus text, scraped by the dashboard stack. Each series is
-labelled with the app and request tags, so a team sees only its own VMs.
+labelled with the VM's app and request tags, so a team's dashboard can
+filter to its own VMs (filtering, not authorization).
 """
 from __future__ import annotations
 
